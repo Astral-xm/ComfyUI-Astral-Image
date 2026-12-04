@@ -2,6 +2,3 @@
 #
 # No additional pip packages are required.
 # ComfyUI already provides: numpy, torch, Pillow, and the comfy_api modules.
-#
-# Optional node pack:
-#   ComfyUI-Astral-Manage  (Chinese/English prompt inversion buttons)
