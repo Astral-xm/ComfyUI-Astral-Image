@@ -7,14 +7,13 @@
 
 作者：**xm** · 许可证：**AGPL-3.0** · 节点与界面中的原作者信息不得删除或替换
 
-面向图像工作流的 ComfyUI 节点包：在节点内完成图片的加载、缩放、裁剪、旋转和遮罩编辑，并提供 Qwen-Image 2.1 的尺寸还原与分辨率选择。
+面向图像工作流的 ComfyUI 节点包：在节点内完成图片的加载、缩放、裁剪、旋转和遮罩编辑，并提供 Qwen-Image 2.1 兼容的分辨率选择。
 
 ## 功能一览
 
 | 节点 ID | 显示名 | 说明 |
 | --- | --- | --- |
 | `ImageLoadEditor` | 加载图像与编辑 | 上传 / 预览图片，缩放、对齐、裁剪、旋转与遮罩编辑 |
-| `RestoreImageSize` | Image Astral · 恢复图像尺寸 | 把固定网格生成结果按指定宽高还原 |
 | `ResolutionSelectLatent` | Resolution Select Latent | 按宽高比 / MP / 倍数计算宽高，或使用自定义宽高、原图比例、原图宽高，并输出空 Latent |
 
 `ResolutionSelector` 已被 ComfyUI 内置节点占用，因此这里使用 `ResolutionSelectLatent`，避免自定义节点覆盖核心节点。
@@ -83,7 +82,7 @@ ComfyUI/custom_nodes/ComfyUI-Astral-Image
 - `原始比例`：使用接入图像的比例，再按`百万像素`和`倍数`计算宽高。
 - `原始尺寸`：`宽度`和`高度`直接输出原图的精确宽高，`Latent` 也按该尺寸创建，忽略`百万像素`与`倍数`。
 
-接入图像后，节点底部会实时显示计算出的输出尺寸（如 `Output: 1088 × 1920`）；原图尺寸尚未读取完成时会提示等待。没有接入图像却使用`原始比例`或`原始尺寸`时，执行会报错。
+计算出的输出尺寸会实时显示在 `width`、`height` 两个输出标签的左侧（如 `1088 width`、`1920 height`）；原图尺寸尚未读取完成时该处暂时留空。没有接入图像却使用`原始比例`或`原始尺寸`时，执行会报错。
 
 `批次大小`会直接作用于 Latent 的第一维。返回的空 Latent 使用 4 个通道，可直接连接到 `KSampler` 的 `latent_image`。
 
@@ -105,7 +104,7 @@ ComfyUI/custom_nodes/ComfyUI-Astral-Image
 | `按目标宽度` | 输出宽度，高度按原比例计算 | 宽填 `1024`，原比例 3:2 时高约为 683 |
 | `按目标高度` | 输出高度，宽度按原比例计算 | 高填 `1024`，原比例 3:2 时宽约为 1536 |
 
-`resolution` 不是输出边长，而是 Qwen-Image 2.1 的面积档位，合法范围为 `512–4096`、步进 `32`。可直接填写 `1024`、`1088`、`1152`、`1280`、`1536`、`2048`、`4096` 等值。节点会结合原图比例、`tol_ratio` 和对齐因数搜索 Qwen 不会再次缩放的不动点宽高，计算方式与 BlueBox `Cut (Qwen-Image 2.1)` 一致。
+`resolution` 不是输出边长，而是 Qwen-Image 2.1 的面积档位，合法范围为 `512–4096`、步进 `32`。可直接填写 `1024`、`1088`、`1152`、`1280`、`1536`、`2048`、`4096` 等值。节点会结合原图比例、`tol_ratio` 和对齐因数搜索 Qwen 不会再次缩放的不动点宽高。
 
 打开旧工作流时，原来的`按像素数量`会自动迁移为`按分辨率`。旧 MP 目标会按面积换算为 resolution，例如 `1.0` 迁移为 `1024`、`1.5` 迁移为 `1248`；旧版直接保存的整数像素总数也会换算，例如 `1048576` 迁移为 `1024`。
 
@@ -117,13 +116,16 @@ ComfyUI/custom_nodes/ComfyUI-Astral-Image
 - `居中裁剪`：保持比例铺满目标尺寸，裁掉超出部分的边缘。
 - `填充 / 边缘填充`：完整显示图片，剩余区域用`填充颜色`补齐。
 
-启用任一缩放模式后，节点会参照 BlueBox `Cut (Qwen-Image 2.1)` 的逻辑选择候选尺寸。`按分辨率`会直接使用填写的 resolution；倍率、宽度和高度模式会先计算目标宽高，再自动得到最接近的 resolution。随后节点结合输入比例、Qwen 常用训练比例和面积误差选择候选尺寸，最后用 32 像素网格校验不动点。`tol_ratio` 位于`对齐因数`下方，默认 `0.8`，范围 `0.2–3.0`；值越大，允许参与比较的面积偏差越大。选择`无`时不会改动图像，也不会启用 `tol_ratio`。
+启用任一缩放模式后，节点会按不动点逻辑搜索候选尺寸。`按分辨率`会直接使用填写的 resolution；倍率、宽度和高度模式会先计算目标宽高，再自动得到最接近的 resolution。随后节点结合输入比例、Qwen 常用训练比例和面积误差选择候选尺寸，最后用 32 像素网格校验不动点。`tol_ratio` 位于`对齐因数`下方，默认 `0.8`，范围 `0.2–3.0`；值越大，允许参与比较的面积偏差越大。选择`无`时不会改动图像，也不会启用 `tol_ratio`。
 
 `填充颜色`默认使用 `0,0,0` 的 RGB 写法，也支持颜色名和 `#RRGGBB`，例如 `12,34,56`、`black`、`#123456`。旧工作流中的十六进制颜色会在节点界面中自动转换为 RGB。
 
 ### 图片编辑器
 
 上传或选择图片后只显示一张可编辑预览，不会额外显示 ComfyUI 的重复输出预览。节点内的图像下拉框、参数框和预览框统一使用直角矩形样式。图片加载成功后，预览右下角会显示方形剪刀图标；点击剪刀图标进入编辑器。节点预览不显示透明棋盘格，图片以外的留白和透明区域按官方节点的灰色背景显示；编辑器内部仍显示透明棋盘格，便于观察和编辑 Alpha 通道。
+
+- 预览加载：同一图片只请求一次，恢复工作流时不会重复加载；预览使用异步解码，减少打开工作流和拖动画布时的卡顿。
+- 执行缓存：同一文件（按路径、修改时间和大小判断）只解码一次，多个 `Load Image & Edit` 节点引用同一张图时会复用解码结果并返回独立副本；缓存最多保留 6 个文件、单文件不超过 96MB、总量不超过 384MB，超出后自动淘汰最久未使用的条目。
 
 - 裁剪：支持自由框选、拖动八个控制点、移动裁剪框，以及 `1:1`、`4:3`、`3:4`、`16:9`、`9:16`、`3:2`、`2:3` 常用比例；`自定义尺寸`会按填写的输出宽高裁切，源图区域不足时自动等比放大。拖动裁剪框或控制点时，显示框会始终保持所选宽高比。
 - 旋转：支持角度输入、滑杆和 ±90° / 180°，预览时显示虚线九宫格，画布会扩展以保留边角。
@@ -145,7 +147,6 @@ ComfyUI/input/image_astral/edited
 - `image`：缩放和对齐后的图像。
 - `mask`：缩放和对齐后的遮罩。
 - `mask_image`：遮罩图像。非遮罩区域为白色，遮罩区域使用设置的 RGB 颜色。
-- `resolution`：根据最终目标尺寸自动解析的 Qwen resolution 档位，可直接接到 `TextEncodeQwenImage21.resolution`。
 
 旧版本的 `width` 和 `height` 输出已移除；需要最终宽高时，请使用 `ResolutionSelectLatent` 的 `宽度`、`高度` 输出。
 
@@ -162,12 +163,6 @@ ComfyUI/input/image_astral/edited
 
 本节点自身不再绘制反推按钮，因此不会出现重复的两组图标。未安装 Manage 时不显示反推工具栏，图片加载、编辑和其他功能不受影响。本项目不再依赖 `ComfyUI-Prompt-Assistant`。
 
-## 恢复图像尺寸
-
-搜索 `Image Astral · 恢复图像尺寸`，或节点 ID `RestoreImageSize`。
-
-把 Qwen 固定网格生成结果按指定宽高还原，默认使用 `lanczos`。输入 `restore_width` / `restore_height` 通常来自工作流中记录的前处理尺寸，输出为还原后的图像以及最终宽高。
-
 ## Localization
 
 Node display names, descriptions, input/output names, tooltips and errors use
@@ -176,17 +171,10 @@ starts with `zh`, the Chinese names, tooltips and combo option labels from
 `locales/zh/nodeDefs.json` are shown instead. Combo option values stay English so
 workflows remain portable; the Chinese labels are display-only.
 
-## 开发
-
-`dev_check.py` 用于在不启动 ComfyUI 的情况下加载节点包、注册节点并执行一次自检：
-
-```powershell
-python .\dev_check.py
-```
-
-如果 ComfyUI 不在默认位置，可设置环境变量 `COMFYUI_DIR` 指向 ComfyUI 根目录。
-
-`qwen21.py` 中另含未注册的实验性 Qwen 2.1 前处理类，暂不作为节点提供。
+The image editor header also provides a `中 / EN` switch. It remembers the choice
+in browser storage (`image-astral.ui-language`) and immediately updates the editor
+window, the node preview labels and status messages, and the combo option labels.
+Until it is used, the editor follows `Comfy.Locale`.
 
 ## 发布新版本（维护者）
 

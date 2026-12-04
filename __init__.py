@@ -8,9 +8,8 @@
 from comfy_api.latest import ComfyExtension, io
 
 from .nodes import NODE_CLASS_MAPPINGS, NODE_DISPLAY_NAME_MAPPINGS
-from .nodes.image_editor import XMAstralImageLoadEditor
-from .nodes.qwen21 import XMAstralRestoreImageSize
-from .nodes.resolution import XMAstralResolutionSelector
+from .nodes.image_editor import AstralImageLoadEditor
+from .nodes.resolution import AstralResolutionSelector
 
 __version__ = "0.4.3"
 
@@ -23,9 +22,8 @@ class AstralImageExtension(ComfyExtension):
 
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
         return [
-            XMAstralImageLoadEditor,
-            XMAstralRestoreImageSize,
-            XMAstralResolutionSelector,
+            AstralImageLoadEditor,
+            AstralResolutionSelector,
         ]
 
 

@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-astral-image"
 version = "0.4.3"
-description = "ComfyUI image nodes for in-node loading, resizing, cropping, rotating, masking, and Qwen-Image 2.1 sizing."
+description = "ComfyUI image nodes for in-node loading, resizing, cropping, rotating, masking, and Qwen-Image 2.1 compatible resolution selection."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.9"

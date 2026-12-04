@@ -3,11 +3,6 @@ import { api } from "../../scripts/api.js";
 
 const EDITOR_NODE_ID = "ImageLoadEditor";
 const RESOLUTION_SELECTOR_NODE_ID = "ResolutionSelectLatent";
-const LEGACY_NODE_TYPES = Object.freeze({
-  XMAstralImageLoadEditor: EDITOR_NODE_ID,
-  XMAstralRestoreImageSize: "RestoreImageSize",
-  XMAstralResolutionSelector: RESOLUTION_SELECTOR_NODE_ID,
-});
 const CUSTOM_SIZE_MODE = "Custom Size";
 const LEGACY_CUSTOM_SIZE_MODE = "自定义宽高";
 const ORIGINAL_RATIO_MODE = "Original Ratio";
@@ -63,11 +58,119 @@ const COMBO_LABELS = Object.freeze({
   },
 });
 
-function localeIsZh() {
+const IMAGE_LANGUAGE_STORAGE_KEY = "image-astral.ui-language";
+const ASTRAL_IMAGE_NODES = new Set();
+const IMAGE_I18N = Object.freeze({
+  "Image Astral · Image Editor": "Image Astral · 图像编辑器",
+  "Cropping and rotation are done locally in this browser":
+    "裁剪与旋转均在本机浏览器中完成",
+  "Drag the title bar to move the window.": "拖动标题栏可移动窗口。",
+  "Image Astral image editor": "Image Astral 图像编辑器",
+  Close: "关闭",
+  Crop: "裁剪",
+  Rotate: "旋转",
+  "Open Mask Editor": "打开遮罩编辑器",
+  "Open the ComfyUI official mask editor in the custom editor first":
+    "先在自定义编辑器中打开 ComfyUI 官方遮罩编辑器",
+  "Mask Settings": "遮罩设置",
+  "Set mask color, hole filling, bevel, invert, and grow":
+    "设置遮罩颜色、填充孔洞、边缘柔化、反转与扩展",
+  "↶ Undo": "↶ 撤销",
+  "↷ Redo": "↷ 重做",
+  "Restore Original": "恢复原图",
+  "Uploading edit result…": "正在上传编辑结果…",
+  "Common aspect ratios": "常用宽高比",
+  Free: "自由",
+  Custom: "自定义",
+  "Output Width": "输出宽度",
+  "Output Height": "输出高度",
+  "Apply Crop": "应用裁剪",
+  "Drag inside the box to move it, drag the eight handles to resize, and drag outside the box to draw a new selection. Custom sizes output at that width and height, scaling up proportionally when the source is too small; the crop box can still be moved before applying. A crop that has not been applied is also applied automatically on final upload.":
+    "在框内拖动可移动选区，拖动八个控制点可缩放，在框外拖动可重新框选。自定义尺寸会按该宽高输出，原图过小时会等比放大；应用前仍可移动裁剪框。未手动应用的裁剪也会在最终上传时自动应用。",
+  Angle: "角度",
+  Reset: "重置",
+  "Apply Rotation": "应用旋转",
+  "A dashed rule-of-thirds grid appears while rotating; the canvas expands automatically so rotated corners are not cut off.":
+    "旋转时会显示三分线辅助虚线，画布会自动扩展，避免旋转后的边角被裁掉。",
+  "Mask Color RGB": "遮罩颜色 RGB",
+  "Mask color preview": "遮罩颜色预览",
+  "Fill Mask Holes": "填充遮罩孔洞",
+  "Bevel Mask (1 px edge softening)": "边缘柔化（1 像素）",
+  "Invert Mask": "反转遮罩",
+  "Mask Grow": "遮罩扩展",
+  "Enter RGB values from 0–255, for example 0,0,0. Positive grow values expand outward; negative values shrink inward. These parameters are saved with the node workflow and affect the mask and mask_image outputs.":
+    "输入 0–255 的 RGB 值，例如 0,0,0。正数向外扩展，负数向内收缩。这些参数会随节点工作流保存，并影响 mask 与 mask_image 输出。",
+  "Loading image…": "正在加载图像…",
+  Cancel: "取消",
+  "Apply and Upload": "应用并上传",
+  Language: "语言",
+  "Image Astral image preview": "Image Astral 图像预览",
+  "Right-click to open the image menu; click, then press Ctrl+V to paste an image":
+    "右键打开图像菜单；点击后按 Ctrl+V 可粘贴图像",
+  'Upload or choose an image with the "Load Image" control above':
+    "用上方的“加载图像”控件上传或选择图像",
+  "Uploaded images appear here.": "上传的图像会显示在这里。",
+  "Open editor": "打开编辑器",
+  "Open image editor": "打开图像编辑器",
+  "Loading preview…": "正在加载预览…",
+  "Image preview failed; upload again or check the file.":
+    "图像预览失败；请重新上传或检查文件。",
+  "Uploading image from clipboard…": "正在从剪贴板上传图像…",
+  "Paste image failed": "粘贴图像失败",
+  "Unable to open the image editor": "无法打开图像编辑器",
+  "Opening the ComfyUI official mask editor…":
+    "正在打开 ComfyUI 官方遮罩编辑器…",
+  "Unable to open the ComfyUI official mask editor.":
+    "无法打开 ComfyUI 官方遮罩编辑器。",
+  "Saving uncommitted image edits…": "正在保存尚未应用的编辑…",
+  "Invalid mask color format; enter 0–255, e.g. 0,0,0.":
+    "遮罩颜色格式无效；请输入 0–255，例如 0,0,0。",
+  "There is no rotation to apply.": "没有可应用的旋转。",
+  "Restored the original image loaded by the node.": "已恢复节点加载的原图。",
+  "Undone.": "已撤销。",
+  "Redone.": "已重做。",
+  "Encoding PNG and uploading to the ComfyUI input directory…":
+    "正在编码 PNG 并上传到 ComfyUI input 目录…",
+  "Failed to upload the edit result": "上传编辑结果失败",
+  "Mask grow set to 0.": "遮罩扩展已设为 0。",
+});
+const IMAGE_I18N_PATTERNS = [
+  [
+    /^Current (\d+) × (\d+) px · original (\d+) × (\d+) px$/,
+    "当前 $1 × $2 像素 · 原图 $3 × $4 像素",
+  ],
+  [/^Rotation preview (-?[\d.]+)° · (\d+) × (\d+) px$/, "旋转预览 $1° · $2 × $3 像素"],
+  [/^Rotation applied: (\d+) × (\d+) px$/, "旋转已应用：$1 × $2 像素"],
+  [/^Crop applied: (\d+) × (\d+) px$/, "裁剪已应用：$1 × $2 像素"],
+  [/^Crop box (\d+) × (\d+) px$/, "裁剪框 $1 × $2 像素"],
+  [/^Mask color set to RGB (.+)\.$/, "遮罩颜色已设为 RGB $1。"],
+  [/^Mask will expand outward by (\d+) px\.$/, "遮罩将向外扩展 $1 像素。"],
+  [/^Mask will shrink inward by (\d+) px\.$/, "遮罩将向内收缩 $1 像素。"],
+  [
+    /^Custom output (\d+) × (\d+) px · Source area (\d+) × (\d+)$/,
+    "自定义输出 $1 × $2 像素 · 源区域 $3 × $4",
+  ],
+  [
+    /^Custom output (\d+) × (\d+) px · Source area (\d+) × (\d+), scaled proportionally to (\d+) × (\d+) on apply$/,
+    "自定义输出 $1 × $2 像素 · 源区域 $3 × $4，应用时等比缩放到 $5 × $6",
+  ],
+  [
+    /^Custom size too large: (\d+) × (\d+) exceeds the ([\d.]+) megapixel limit\.$/,
+    "自定义尺寸过大：$1 × $2 超过 $3 百万像素上限。",
+  ],
+  [/^Saved and written back: (.+)$/, "已保存并写回：$1"],
+  [/^(\d+) × (\d+) px$/, "$1 × $2 像素"],
+];
+
+let cachedSystemLocaleZh = null;
+
+function systemLocaleIsZh() {
+  if (cachedSystemLocaleZh !== null) return cachedSystemLocaleZh;
   try {
     const value = app?.ui?.settings?.getSettingValue?.("Comfy.Locale");
     if (typeof value === "string" && value) {
-      return value.toLowerCase().startsWith("zh");
+      cachedSystemLocaleZh = value.toLowerCase().startsWith("zh");
+      return cachedSystemLocaleZh;
     }
   } catch {
     // Settings are not ready yet; fall back to the document language.
@@ -75,6 +178,58 @@ function localeIsZh() {
   return String(document?.documentElement?.lang || "")
     .toLowerCase()
     .startsWith("zh");
+}
+
+let cachedStoredImageLanguage = null;
+
+function readStoredImageLanguage() {
+  if (cachedStoredImageLanguage !== null) return cachedStoredImageLanguage;
+  let stored = "";
+  try {
+    const value = String(
+      globalThis.localStorage?.getItem(IMAGE_LANGUAGE_STORAGE_KEY) || "",
+    ).toLowerCase();
+    if (value === "zh" || value === "en") stored = value;
+  } catch {
+    // Storage can be unavailable in hardened browsers.
+  }
+  cachedStoredImageLanguage = stored;
+  return stored;
+}
+
+function getImageLanguage() {
+  return readStoredImageLanguage() || (systemLocaleIsZh() ? "zh" : "en");
+}
+
+function localeIsZh() {
+  return getImageLanguage() === "zh";
+}
+
+function imageTranslate(text) {
+  const value = String(text ?? "");
+  if (!localeIsZh()) return value;
+  if (Object.prototype.hasOwnProperty.call(IMAGE_I18N, value)) {
+    return IMAGE_I18N[value];
+  }
+  for (const [pattern, replacement] of IMAGE_I18N_PATTERNS) {
+    if (pattern.test(value)) return value.replace(pattern, replacement);
+  }
+  return value;
+}
+
+function setImageLanguage(language) {
+  const next = language === "en" ? "en" : "zh";
+  cachedStoredImageLanguage = next;
+  try {
+    globalThis.localStorage?.setItem(IMAGE_LANGUAGE_STORAGE_KEY, next);
+  } catch {
+    // Keep the switch working for this session when storage is blocked.
+  }
+  for (const node of ASTRAL_IMAGE_NODES) {
+    applyImageNodeLanguage(node);
+    node._astralModal?.applyLanguage?.();
+    node.setDirtyCanvas?.(true, true);
+  }
 }
 
 function patchComboLabels(node) {
@@ -101,14 +256,13 @@ const TARGET_WIDGETS = [
 const NATIVE_IMAGE_PREVIEW_WIDGET = "$$canvas-image-preview";
 const MASK_EDITOR_IMAGE_WIDGET = "image";
 const PASTE_IMAGE_SUBFOLDER = "image_astral/pasted";
-const EDITOR_OUTPUT_COUNT = 4;
+const EDITOR_OUTPUT_COUNT = 3;
 const NODE_SIZE_VERSION = 2;
 const NODE_SIZE_VERSION_PROPERTY = "xmAstralNodeSizeVersion";
 const EDITOR_OUTPUTS = [
   { name: "image", type: "IMAGE" },
   { name: "mask", type: "MASK" },
   { name: "mask_image", type: "IMAGE" },
-  { name: "resolution", type: "INT" },
 ];
 const ORIGINAL_IMAGE_PROPERTY = "xmAstralOriginalImage";
 const QWEN_BLOCK_SIZE = 32;
@@ -173,42 +327,6 @@ function isCustomSizeMode(value) {
   return text === CUSTOM_SIZE_MODE || text === LEGACY_CUSTOM_SIZE_MODE;
 }
 
-function migrateLegacyNodeTypes(graphData) {
-  if (!graphData || typeof graphData !== "object") return;
-
-  for (const node of graphData.nodes || []) {
-    if (node?.type && LEGACY_NODE_TYPES[node.type]) {
-      node.type = LEGACY_NODE_TYPES[node.type];
-    }
-  }
-
-  for (const subgraph of graphData.definitions?.subgraphs || []) {
-    migrateLegacyNodeTypes(subgraph);
-  }
-}
-
-function hideDuplicateLegacyNodeDefs(nodeDefs) {
-  const targetNodeIds = new Set(Object.values(LEGACY_NODE_TYPES));
-  const seenNodeIds = new Set();
-  for (let index = 0; index < nodeDefs.length;) {
-    const nodeId = nodeDefs[index]?.name;
-    if (LEGACY_NODE_TYPES[nodeId]) {
-      nodeDefs.splice(index, 1);
-      continue;
-    }
-    if (!targetNodeIds.has(nodeId)) {
-      index += 1;
-      continue;
-    }
-    if (seenNodeIds.has(nodeId)) {
-      nodeDefs.splice(index, 1);
-      continue;
-    }
-    seenNodeIds.add(nodeId);
-    index += 1;
-  }
-}
-
 const SCALE_META = {
   "None": {
     widget: null,
@@ -247,14 +365,16 @@ function ensureNodeStyles() {
   style.textContent = `
     .xm-astral-node-ui {
       box-sizing: border-box;
+      position: relative;
       width: 100%;
-      height: calc(100% + 3px);
-      min-height: 258px;
-      padding: 0 6px 6px;
+      /* Stretch over the DOM widget's 10px top/bottom margin, keeping a 4px
+         top gap so the canvas geometry below the root matches the node body. */
+      height: calc(100% + 16px);
+      padding: 0 6px 0;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      transform: translateY(-3px);
+      gap: 0;
+      transform: translateY(-6px);
       color: var(--input-text, #e8e8e8);
       font: 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
       overflow: hidden;
@@ -262,7 +382,7 @@ function ensureNodeStyles() {
     .xm-astral-preview {
       position: relative;
       flex: 1 1 auto;
-      min-height: 180px;
+      min-height: 0;
       border: 0;
       border-radius: 0;
       overflow: hidden;
@@ -287,7 +407,7 @@ function ensureNodeStyles() {
       box-sizing: border-box;
       position: absolute;
       right: 6px;
-      bottom: 6px;
+      top: 6px;
       z-index: 3;
       display: grid;
       place-items: center;
@@ -328,29 +448,18 @@ function ensureNodeStyles() {
     }
     .xm-astral-empty.hidden { display: none; }
     .xm-astral-meta {
-      flex: 0 0 auto;
-      min-height: 17px;
+      flex: 0 0 16px;
+      height: 16px;
+      line-height: 16px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
       color: var(--descrip-text, #aeb4c0);
-      font-size: 11px;
+      font-size: 10px;
       text-align: center;
+      pointer-events: none;
     }
     .xm-astral-meta.error { color: #ff8d8d; }
-    .xm-astral-resolution-preview {
-      box-sizing: border-box;
-      width: 100%;
-      min-height: 22px;
-      padding: 2px 6px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      color: var(--descrip-text, #aeb4c0);
-      font-size: 12px;
-      text-align: center;
-    }
-    .xm-astral-resolution-preview.error { color: #ff8d8d; }
     .xm-astral-load-control {
       width: 100% !important;
     }
@@ -583,15 +692,9 @@ function computeResolutionPreview(node) {
   };
 }
 
-function updateResolutionPreview(node) {
-  const element = node._astralSizePreview;
-  if (!element) return;
+function resolutionOutputSize(node) {
   const result = computeResolutionPreview(node);
-  const text = result.error
-    ? result.error
-    : `Output: ${result.width} × ${result.height}`;
-  if (element.textContent !== text) element.textContent = text;
-  element.classList.toggle("error", Boolean(result.error));
+  return result?.error ? null : result;
 }
 
 function refreshResolutionPreviews() {
@@ -600,30 +703,66 @@ function refreshResolutionPreviews() {
       RESOLUTION_NODES.delete(node);
       continue;
     }
-    updateResolutionPreview(node);
+    node.graph.setDirtyCanvas?.(true, true);
   }
 }
 
-function ensureResolutionPreview(node) {
-  if (node._astralSizePreview) return;
-  if (typeof node.addDOMWidget !== "function") return;
-  const element = document.createElement("div");
-  element.className = "xm-astral-resolution-preview";
-  node.addDOMWidget("xm_astral_resolution_preview", "div", element, {
-    serialize: false,
-    hideOnZoom: false,
-    getMinHeight: () => 22,
-    getMaxHeight: () => 22,
-  });
-  node._astralSizePreview = element;
-  const computed = node.computeSize?.();
-  if (
-    Array.isArray(node.size) &&
-    Array.isArray(computed) &&
-    node.size[1] < computed[1]
-  ) {
-    node.setSize?.([Math.max(node.size[0], computed[0]), computed[1]]);
+function outputSlotCentre(node, output) {
+  // The renderer keeps slot geometry in boundingRect (canvas coords); slot.pos
+  // is often left unset, so convert the rect centre into node-local coords.
+  const rect = output?.boundingRect;
+  if (rect && rect[2] > 0 && rect[3] > 0) {
+    return [
+      rect[0] + rect[2] * 0.5 - node.pos[0],
+      rect[1] + rect[3] * 0.5 - node.pos[1],
+    ];
   }
+  const index = node.outputs?.indexOf(output);
+  if (typeof node.getOutputPos === "function" && index >= 0) {
+    const absolute = node.getOutputPos(index);
+    if (Array.isArray(absolute) || absolute?.length >= 2) {
+      return [absolute[0] - node.pos[0], absolute[1] - node.pos[1]];
+    }
+  }
+  return null;
+}
+
+function drawResolutionOutputValues(node, ctx, canvas) {
+  if (node.flags?.collapsed || canvas?.low_quality) return;
+  if (!ctx || typeof ctx.fillText !== "function") return;
+  const size = resolutionOutputSize(node);
+  if (!size) return;
+  const outputs = node.outputs || [];
+  const indexOfOutput = (target) =>
+    outputs.findIndex((output) =>
+      [output?.name, output?.label, output?.localized_name].some(
+        (value) => String(value ?? "").toLowerCase() === target,
+      ),
+    );
+  const entries = [
+    [indexOfOutput("width"), size.width],
+    [indexOfOutput("height"), size.height],
+  ];
+  ctx.save();
+  ctx.font = canvas?.inner_text_font || "13px Arial";
+  ctx.fillStyle = globalThis.LiteGraph?.NODE_TEXT_COLOR || "#d4d4d8";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "alphabetic";
+  for (const [index, value] of entries) {
+    if (index < 0 || !Number.isFinite(value)) continue;
+    const output = outputs[index];
+    const centre = outputSlotCentre(node, output);
+    if (!centre) continue;
+    const label = output.label ?? output.localized_name ?? output.name ?? "";
+    const labelWidth = ctx.measureText(label).width;
+    // Output labels are right-aligned at (slot centre - 10); keep an 8px gap.
+    ctx.fillText(
+      String(Math.round(value)),
+      centre[0] - 18 - labelWidth,
+      centre[1] + 5,
+    );
+  }
+  ctx.restore();
 }
 
 const RESOLUTION_WIDGET_DEFAULTS = Object.freeze({
@@ -697,7 +836,6 @@ function syncResolutionSelectorWidgets(node) {
   setWidgetHidden(findWidget(node, "multiple"), originalSize || customSize);
   setWidgetHidden(findWidget(node, "width"), !customSize);
   setWidgetHidden(findWidget(node, "height"), !customSize);
-  updateResolutionPreview(node);
   node.graph?.setDirtyCanvas?.(true, true);
 }
 
@@ -707,7 +845,6 @@ function hookResolutionSelectorWidgets(node) {
   if (!modeWidget) return;
   node._astralResolutionSelectorHooked = true;
   patchComboLabels(node);
-  ensureResolutionPreview(node);
   RESOLUTION_NODES.add(node);
 
   for (const name of [
@@ -740,13 +877,9 @@ function hookResolutionSelectorWidgets(node) {
   };
 
   const originalDraw = node.onDrawForeground;
-  node.onDrawForeground = function (...args) {
-    const result = originalDraw?.apply(this, args);
-    const now = Date.now();
-    if (now - (this._astralSizePreviewAt || 0) > 500) {
-      this._astralSizePreviewAt = now;
-      updateResolutionPreview(this);
-    }
+  node.onDrawForeground = function (ctx, canvas, ...rest) {
+    const result = originalDraw?.apply(this, [ctx, canvas, ...rest]);
+    drawResolutionOutputValues(this, ctx, canvas);
     return result;
   };
 
@@ -1594,8 +1727,36 @@ function calculateTargetDimensions(node, sourceWidth, sourceHeight) {
 
 function setNodeStatus(node, text, isError = false) {
   if (!node._astralMeta) return;
-  node._astralMeta.textContent = text;
-  node._astralMeta.classList.toggle("error", isError);
+  node._astralStatus = { text: String(text ?? ""), isError: !!isError };
+  node._astralMeta.textContent = imageTranslate(node._astralStatus.text);
+  node._astralMeta.classList.toggle("error", !!isError);
+}
+
+function applyImageNodeLanguage(node) {
+  if (!node?._astralSetup) return;
+  if (node._astralPreviewImg) {
+    node._astralPreviewImg.alt = imageTranslate(
+      "Image Astral image preview",
+    );
+    node._astralPreviewImg.title = imageTranslate(
+      "Right-click to open the image menu; click, then press Ctrl+V to paste an image",
+    );
+  }
+  if (node._astralEmpty) {
+    node._astralEmpty.textContent = imageTranslate(
+      'Upload or choose an image with the "Load Image" control above',
+    );
+  }
+  if (node._astralEditButton) {
+    node._astralEditButton.title = imageTranslate("Open editor");
+    node._astralEditButton.setAttribute(
+      "aria-label",
+      imageTranslate("Open image editor"),
+    );
+  }
+  if (node._astralMeta && node._astralStatus) {
+    node._astralMeta.textContent = imageTranslate(node._astralStatus.text);
+  }
 }
 
 function syncNodeControls(node) {
@@ -1681,21 +1842,31 @@ async function refreshNodePreview(node, force = false) {
     rememberOriginalImagePath(node, "");
     node._astralImageDimensions = null;
     node._astralSourceUrl = "";
+    node._astralLoadedPreviewUrl = "";
+    node._astralPreviewLoadingUrl = "";
     node._astralPreviewImg.classList.remove("loaded");
     node._astralEmpty.classList.remove("hidden");
     node._astralEditButton.hidden = true;
     syncNodePreviewImage(node);
     setNodeStatus(node, "Uploaded images appear here.");
     syncNodeControls(node);
+    refreshResolutionPreviews();
     return;
   }
 
-  const requestId = (node._astralPreviewRequest || 0) + 1;
-  node._astralPreviewRequest = requestId;
   node._astralCacheVersion = force
     ? Date.now()
     : node._astralCacheVersion || Date.now();
   const url = makeImageUrl(value, node._astralCacheVersion);
+  if (!force && node._astralLoadedPreviewUrl === url) {
+    syncNodeControls(node);
+    return;
+  }
+  if (node._astralPreviewLoadingUrl === url) return;
+
+  const requestId = (node._astralPreviewRequest || 0) + 1;
+  node._astralPreviewRequest = requestId;
+  node._astralPreviewLoadingUrl = url;
   setNodeStatus(node, "Loading preview…");
 
   await new Promise((resolve) => {
@@ -1707,24 +1878,30 @@ async function refreshNodePreview(node, force = false) {
         height: image.naturalHeight,
       };
       node._astralSourceUrl = url;
+      node._astralLoadedPreviewUrl = url;
+      node._astralPreviewLoadingUrl = "";
       image.classList.add("loaded");
       node._astralEmpty.classList.add("hidden");
       node._astralEditButton.hidden = false;
       syncNodePreviewImage(node);
       setNodeStatus(node, `${image.naturalWidth} × ${image.naturalHeight} px`);
       syncNodeControls(node);
+      refreshResolutionPreviews();
       resolve();
     };
     image.onerror = () => {
       if (requestId !== node._astralPreviewRequest) return resolve();
       node._astralImageDimensions = null;
       node._astralSourceUrl = "";
+      node._astralLoadedPreviewUrl = "";
+      node._astralPreviewLoadingUrl = "";
       image.classList.remove("loaded");
       node._astralEmpty.classList.remove("hidden");
       node._astralEditButton.hidden = true;
       syncNodePreviewImage(node);
       setNodeStatus(node, "Image preview failed; upload again or check the file.", true);
       syncNodeControls(node);
+      refreshResolutionPreviews();
       resolve();
     };
     image.src = url;
@@ -1816,6 +1993,7 @@ async function pasteImageFromClipboard(node, clipboardData) {
 function activateImageNode(node) {
   if (node._astralSetup) return;
   node._astralSetup = true;
+  ASTRAL_IMAGE_NODES.add(node);
   ensureNodeStyles();
 
   const root = document.createElement("div");
@@ -1852,6 +2030,7 @@ function activateImageNode(node) {
   const previewImage = document.createElement("img");
   previewImage.alt = "Image Astral image preview";
   previewImage.tabIndex = 0;
+  previewImage.decoding = "async";
   previewImage.title =
     "Right-click to open the image menu; click, then press Ctrl+V to paste an image";
   const empty = document.createElement("div");
@@ -1861,7 +2040,6 @@ function activateImageNode(node) {
 
   const meta = document.createElement("div");
   meta.className = "xm-astral-meta";
-  meta.textContent = "Uploaded images appear here.";
   root.append(preview, meta);
 
   Object.assign(node, {
@@ -1872,6 +2050,8 @@ function activateImageNode(node) {
     _astralMeta: meta,
     _astralImageDimensions: null,
     _astralSourceUrl: "",
+    _astralLoadedPreviewUrl: "",
+    _astralPreviewLoadingUrl: "",
     _astralCacheVersion: Date.now(),
     _astralPreviewRequest: 0,
   });
@@ -1879,11 +2059,13 @@ function activateImageNode(node) {
     node._astralOriginalImagePath =
       node.properties[ORIGINAL_IMAGE_PROPERTY];
   }
+  setNodeStatus(node, "Uploaded images appear here.");
+  applyImageNodeLanguage(node);
 
   node.addDOMWidget("xm_astral_image_editor_ui", "div", root, {
     serialize: false,
     hideOnZoom: false,
-    getMinHeight: () => 258,
+    getMinHeight: () => 195,
     getMaxHeight: () => undefined,
   });
 
@@ -2009,6 +2191,7 @@ function activateImageNode(node) {
     removeNativeImagePreview(node);
   });
   chainNodeMethod(node, "onRemoved", () => {
+    ASTRAL_IMAGE_NODES.delete(node);
     document.removeEventListener(
       "pointerdown",
       node._astralDocumentPointerDown,
@@ -2049,6 +2232,9 @@ class ImageEditorModal {
     this.cropDrag = null;
     this.busy = false;
     this.disposed = false;
+    this.lastStatus = { text: "Loading image…", isError: false };
+    this.textSources = new WeakMap();
+    this.attrSources = new WeakMap();
     this._keyHandler = (event) => this.handleKey(event);
     this.build();
   }
@@ -2114,6 +2300,34 @@ class ImageEditorModal {
           cursor: pointer;
           touch-action: auto;
           user-select: auto;
+        }
+        .head-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .lang-toggle {
+          display: inline-flex;
+          padding: 2px;
+          border: 1px solid #404754;
+          border-radius: 999px;
+          background: #1b2028;
+        }
+        .lang-toggle button {
+          min-width: 26px;
+          height: 20px;
+          padding: 0 7px;
+          border: 0;
+          border-radius: 999px;
+          background: transparent;
+          color: #9ba6b5;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .lang-toggle button.active {
+          background: #3a424e;
+          color: #fff;
         }
         header h2 {
           margin: 0;
@@ -2391,7 +2605,13 @@ class ImageEditorModal {
               <h2>Image Astral · Image Editor</h2>
               <div class="head-meta">Cropping and rotation are done locally in this browser</div>
             </div>
-            <button type="button" data-action="close" title="Close">Close</button>
+            <div class="head-actions">
+              <div class="lang-toggle" role="group" aria-label="Language">
+                <button type="button" data-editor-language="zh">中</button>
+                <button type="button" data-editor-language="en">EN</button>
+              </div>
+              <button type="button" data-action="close" title="Close">Close</button>
+            </div>
           </header>
           <div class="content">
             <div class="toolbar">
@@ -2544,8 +2764,74 @@ class ImageEditorModal {
     this.maskGrowRange = q('[data-control="mask-grow-range"]');
     this.maskGrowNumber = q('[data-control="mask-grow-number"]');
 
+    this.languageButtons = Array.from(
+      this.shadow.querySelectorAll("[data-editor-language]"),
+    );
+    for (const button of this.languageButtons) {
+      button.addEventListener("click", () => {
+        setImageLanguage(button.dataset.editorLanguage);
+      });
+    }
     this.bindEvents();
     this.syncMaskSettings();
+    this.applyLanguage();
+  }
+
+  applyLanguage() {
+    const language = getImageLanguage();
+    const walker = this.shadow.ownerDocument.createTreeWalker(
+      this.shadow,
+      NodeFilter.SHOW_TEXT,
+    );
+    let textNode = walker.nextNode();
+    while (textNode) {
+      const parent = textNode.parentElement;
+      if (parent && !parent.closest(".footer-status, .lang-toggle")) {
+        const value = textNode.nodeValue || "";
+        if (value.trim()) {
+          if (!this.textSources.has(textNode)) {
+            this.textSources.set(textNode, value);
+          }
+          const source = this.textSources.get(textNode);
+          const trimmed = source.trim();
+          const translated = imageTranslate(trimmed);
+          const next = source.replace(trimmed, translated);
+          if (textNode.nodeValue !== next) textNode.nodeValue = next;
+        }
+      }
+      textNode = walker.nextNode();
+    }
+
+    for (const element of this.shadow.querySelectorAll(
+      "[title], [placeholder], [aria-label]",
+    )) {
+      for (const attribute of ["title", "placeholder", "aria-label"]) {
+        const value = element.getAttribute(attribute);
+        if (value === null) continue;
+        let sources = this.attrSources.get(element);
+        if (!sources) {
+          sources = new Map();
+          this.attrSources.set(element, sources);
+        }
+        if (!sources.has(attribute)) sources.set(attribute, value);
+        const source = sources.get(attribute);
+        const translated = imageTranslate(source);
+        if (translated !== value) element.setAttribute(attribute, translated);
+      }
+    }
+
+    for (const button of this.languageButtons || []) {
+      const active = button.dataset.editorLanguage === language;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+    this.renderStatus();
+  }
+
+  renderStatus() {
+    if (!this.status) return;
+    this.status.textContent = imageTranslate(this.lastStatus.text);
+    this.status.classList.toggle("error", !!this.lastStatus.isError);
   }
 
   bindEvents() {
@@ -2816,8 +3102,8 @@ class ImageEditorModal {
   }
 
   setStatus(text, isError = false) {
-    this.status.textContent = text;
-    this.status.classList.toggle("error", !!isError);
+    this.lastStatus = { text: String(text ?? ""), isError: !!isError };
+    this.renderStatus();
   }
 
   syncMaskSettings() {
@@ -3614,21 +3900,6 @@ class ImageEditorModal {
     this.onClosed?.();
   }
 }
-
-app.registerExtension({
-  name: "Image.Astral.NodeTypeMigration",
-  beforeConfigureGraph(graphData) {
-    migrateLegacyNodeTypes(graphData);
-  },
-  beforeRegisterVueAppNodeDefs(nodeDefs) {
-    hideDuplicateLegacyNodeDefs(nodeDefs);
-  },
-  setup() {
-    for (const legacyType of Object.keys(LEGACY_NODE_TYPES)) {
-      LiteGraph.unregisterNodeType?.(legacyType);
-    }
-  },
-});
 
 app.registerExtension({
   name: "Image.Astral.ImageLoadEditor",

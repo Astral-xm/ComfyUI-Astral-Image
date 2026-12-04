@@ -72,7 +72,7 @@ def _image_size(image) -> tuple[int, int] | None:
     return int(shape[2]), int(shape[1])
 
 
-class XMAstralResolutionSelector(io.ComfyNode):
+class AstralResolutionSelector(io.ComfyNode):
     """Calculate image dimensions and return a matching empty latent."""
 
     @classmethod
@@ -265,5 +265,5 @@ __all__ = [
     "CUSTOM_SIZE_MODE",
     "ORIGINAL_RATIO_MODE",
     "ORIGINAL_SIZE_MODE",
-    "XMAstralResolutionSelector",
+    "AstralResolutionSelector",
 ]

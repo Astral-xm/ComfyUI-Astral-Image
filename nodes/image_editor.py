@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 import os
+import threading
+from collections import OrderedDict
 
 import numpy as np
 import torch
@@ -250,6 +252,62 @@ def _load_image_file(image_file: str) -> tuple[torch.Tensor, torch.Tensor, str]:
     return torch.cat(images, dim=0), torch.cat(masks, dim=0), image_path
 
 
+_IMAGE_CACHE_LOCK = threading.Lock()
+_IMAGE_CACHE: OrderedDict[
+    tuple[str, int, int], tuple[torch.Tensor, torch.Tensor]
+] = OrderedDict()
+_IMAGE_CACHE_MAX_ENTRIES = 6
+_IMAGE_CACHE_MAX_ENTRY_BYTES = 96 * 1024 * 1024
+_IMAGE_CACHE_MAX_TOTAL_BYTES = 384 * 1024 * 1024
+
+
+def _tensor_nbytes(tensor: torch.Tensor) -> int:
+    return int(tensor.numel() * tensor.element_size())
+
+
+def _image_cache_total_bytes() -> int:
+    return sum(
+        _tensor_nbytes(image) + _tensor_nbytes(mask)
+        for image, mask in _IMAGE_CACHE.values()
+    )
+
+
+def _load_image_file_cached(
+    image_file: str,
+) -> tuple[torch.Tensor, torch.Tensor, str]:
+    """Decode each unchanged file once and hand out defensive copies."""
+    try:
+        image_path = folder_paths.get_annotated_filepath(image_file)
+        stat = os.stat(image_path)
+        key = (
+            os.path.normcase(os.path.realpath(image_path)),
+            stat.st_mtime_ns,
+            stat.st_size,
+        )
+    except OSError:
+        return _load_image_file(image_file)
+
+    with _IMAGE_CACHE_LOCK:
+        cached = _IMAGE_CACHE.get(key)
+        if cached is not None:
+            _IMAGE_CACHE.move_to_end(key)
+            return cached[0].clone(), cached[1].clone(), image_path
+
+    image, mask, image_path = _load_image_file(image_file)
+    entry_bytes = _tensor_nbytes(image) + _tensor_nbytes(mask)
+    if entry_bytes <= _IMAGE_CACHE_MAX_ENTRY_BYTES:
+        with _IMAGE_CACHE_LOCK:
+            if key not in _IMAGE_CACHE:
+                _IMAGE_CACHE[key] = (image.clone(), mask.clone())
+                _IMAGE_CACHE.move_to_end(key)
+                while _IMAGE_CACHE and (
+                    len(_IMAGE_CACHE) > _IMAGE_CACHE_MAX_ENTRIES
+                    or _image_cache_total_bytes() > _IMAGE_CACHE_MAX_TOTAL_BYTES
+                ):
+                    _IMAGE_CACHE.popitem(last=False)
+    return image, mask, image_path
+
+
 def _resize_rgb_pad(
     image: torch.Tensor,
     width: int,
@@ -453,7 +511,7 @@ def _mask_to_rgb_image(
     return (1.0 + mask_values * (rgb - 1.0)).clamp_(0.0, 1.0)
 
 
-class XMAstralImageLoadEditor(io.ComfyNode):
+class AstralImageLoadEditor(io.ComfyNode):
     """Load an image, optionally resize it, and provide an editable preview."""
 
     @classmethod
@@ -617,10 +675,6 @@ class XMAstralImageLoadEditor(io.ComfyNode):
                 io.Image.Output(display_name="image"),
                 io.Mask.Output(display_name="mask"),
                 io.Image.Output(display_name="mask_image"),
-                io.Int.Output(
-                    display_name="resolution",
-                    tooltip="Qwen resolution bucket resolved from the final size.",
-                ),
             ],
         )
 
@@ -653,9 +707,9 @@ class XMAstralImageLoadEditor(io.ComfyNode):
         if not math.isfinite(tol_ratio) or tol_ratio <= 0:
             raise ValueError("tol_ratio must be greater than 0")
 
-        image, mask, _ = _load_image_file(image_file)
+        image, mask, _ = _load_image_file_cached(image_file)
         original_height, original_width = image.shape[1], image.shape[2]
-        width, height, resolution = _calculate_final_target_size(
+        width, height, _ = _calculate_final_target_size(
             original_width,
             original_height,
             scale_type,
@@ -693,7 +747,7 @@ class XMAstralImageLoadEditor(io.ComfyNode):
             mask_grow=int(mask_grow),
         )
         mask_image = _mask_to_rgb_image(mask, parsed_mask_color)
-        return io.NodeOutput(image, mask, mask_image, resolution)
+        return io.NodeOutput(image, mask, mask_image)
 
     @classmethod
     def validate_inputs(cls, image_file=None, **kwargs) -> bool | str:
@@ -750,4 +804,4 @@ class XMAstralImageLoadEditor(io.ComfyNode):
         )
 
 
-__all__ = ["XMAstralImageLoadEditor"]
+__all__ = ["AstralImageLoadEditor"]
