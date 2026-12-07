@@ -8,10 +8,10 @@ from .resolution import AstralResolutionSelector
 
 NODE_CLASS_MAPPINGS = {
     "ImageLoadEditor": AstralImageLoadEditor,
-    "ResolutionSelectLatent": AstralResolutionSelector,
+    "Resolution Select Latent": AstralResolutionSelector,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
     "ImageLoadEditor": "Load Image & Edit",
-    "ResolutionSelectLatent": "Resolution Select Latent",
+    "Resolution Select Latent": "Resolution Select Latent",
 }

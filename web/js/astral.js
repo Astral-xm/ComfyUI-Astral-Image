@@ -2,7 +2,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const EDITOR_NODE_ID = "ImageLoadEditor";
-const RESOLUTION_SELECTOR_NODE_ID = "ResolutionSelectLatent";
+const RESOLUTION_SELECTOR_NODE_ID = "Resolution Select Latent";
 const CUSTOM_SIZE_MODE = "Custom Size";
 const LEGACY_CUSTOM_SIZE_MODE = "自定义宽高";
 const ORIGINAL_RATIO_MODE = "Original Ratio";
