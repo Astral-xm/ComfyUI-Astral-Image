@@ -531,6 +531,8 @@ class AstralImageLoadEditor(io.ComfyNode):
                 "Author: xm (ComfyUI-Astral-Image), do not remove this attribution."
             ),
             search_aliases=[
+                "astral",
+                "astral image",
                 "image load edit",
                 "image editor",
                 "crop rotate",
