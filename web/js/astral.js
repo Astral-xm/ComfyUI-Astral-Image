@@ -109,12 +109,9 @@ const IMAGE_I18N = Object.freeze({
     "右键打开图像菜单；点击后按 Ctrl+V 可粘贴图像",
   'Upload or choose an image with the "Load Image" control above':
     "用上方的“加载图像”控件上传或选择图像",
-  "Uploaded images appear here.": "上传的图像会显示在这里。",
   "Open editor": "打开编辑器",
   "Open image editor": "打开图像编辑器",
   "Loading preview…": "正在加载预览…",
-  "Image preview failed; upload again or check the file.":
-    "图像预览失败；请重新上传或检查文件。",
   "Uploading image from clipboard…": "正在从剪贴板上传图像…",
   "Paste image failed": "粘贴图像失败",
   "Unable to open the image editor": "无法打开图像编辑器",
@@ -1848,7 +1845,7 @@ async function refreshNodePreview(node, force = false) {
     node._astralEmpty.classList.remove("hidden");
     node._astralEditButton.hidden = true;
     syncNodePreviewImage(node);
-    setNodeStatus(node, "Uploaded images appear here.");
+    setNodeStatus(node, "");
     syncNodeControls(node);
     refreshResolutionPreviews();
     return;
@@ -1899,7 +1896,7 @@ async function refreshNodePreview(node, force = false) {
       node._astralEmpty.classList.remove("hidden");
       node._astralEditButton.hidden = true;
       syncNodePreviewImage(node);
-      setNodeStatus(node, "Image preview failed; upload again or check the file.", true);
+      setNodeStatus(node, "");
       syncNodeControls(node);
       refreshResolutionPreviews();
       resolve();
@@ -2059,7 +2056,7 @@ function activateImageNode(node) {
     node._astralOriginalImagePath =
       node.properties[ORIGINAL_IMAGE_PROPERTY];
   }
-  setNodeStatus(node, "Uploaded images appear here.");
+  setNodeStatus(node, "");
   applyImageNodeLanguage(node);
 
   node.addDOMWidget("xm_astral_image_editor_ui", "div", root, {
