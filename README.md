@@ -14,9 +14,9 @@
 | 节点 ID | 显示名 | 说明 |
 | --- | --- | --- |
 | `ImageLoadEditor` | 加载图像与编辑 | 上传 / 预览图片，缩放、对齐、裁剪、旋转与遮罩编辑 |
-| `Resolution Select Latent` | Resolution Select Latent | 按宽高比 / MP / 倍数计算宽高，或使用自定义宽高、原图比例、原图宽高，并输出空 Latent |
+| `ResolutionSelectLatent` | Resolution Select Latent | 按宽高比 / MP / 倍数计算宽高，或使用自定义宽高、原图比例、原图宽高，并输出空 Latent |
 
-`ResolutionSelector` 已被 ComfyUI 内置节点占用，因此这里使用 `Resolution Select Latent`。旧版本节点 ID 为 `ResolutionSelectLatent`，升级后旧工作流中的该节点需要重新添加。
+`ResolutionSelector` 已被 ComfyUI 内置节点占用，因此这里使用 `ResolutionSelectLatent`，避免自定义节点覆盖核心节点。节点属性中的 `Node name for S&R` 默认显示为 `Resolution Select Latent`；搜索 `Resolution Select Latent`、`latent` 或 `astral` 都能找到该节点。
 
 ## 安装
 
@@ -61,7 +61,7 @@ ComfyUI/custom_nodes/ComfyUI-Astral-Image
 
 ## Resolution Select Latent
 
-搜索 `Resolution Select Latent`；旧 ID `ResolutionSelectLatent` 仍可作为搜索别名。节点输出 `Latent`、`宽度`、`高度`。
+搜索 `Resolution Select Latent`、`latent` 或 `astral`；节点 ID 仍为 `ResolutionSelectLatent`。节点输出 `Latent`、`宽度`、`高度`。
 
 预设宽高比模式保留 ComfyUI `Resolution Selector` 的计算方式：
 
@@ -146,7 +146,7 @@ ComfyUI/input/image_astral/edited
 - `mask`：缩放和对齐后的遮罩。
 - `mask_image`：遮罩图像。非遮罩区域为白色，遮罩区域使用设置的 RGB 颜色。
 
-旧版本的 `width` 和 `height` 输出已移除；需要最终宽高时，请使用 `Resolution Select Latent` 的 `宽度`、`高度` 输出。
+旧版本的 `width` 和 `height` 输出已移除；需要最终宽高时，请使用 `ResolutionSelectLatent` 的 `宽度`、`高度` 输出。
 
 ### 图片右键菜单
 

@@ -78,7 +78,7 @@ class AstralResolutionSelector(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(
-            node_id="Resolution Select Latent",
+            node_id="ResolutionSelectLatent",
             display_name="Resolution Select Latent",
             category="Image Astral/Size",
             description=(
@@ -91,6 +91,10 @@ class AstralResolutionSelector(io.ComfyNode):
             search_aliases=[
                 "ResolutionSelectLatent",
                 "Resolution Select Latent",
+                "astral",
+                "latent",
+                "astral latent",
+                "astral image",
                 "resolution selector",
                 "custom image size",
                 "custom image dimensions",

@@ -2,7 +2,8 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 
 const EDITOR_NODE_ID = "ImageLoadEditor";
-const RESOLUTION_SELECTOR_NODE_ID = "Resolution Select Latent";
+const RESOLUTION_SELECTOR_NODE_ID = "ResolutionSelectLatent";
+const RESOLUTION_SELECTOR_SR_NAME = "Resolution Select Latent";
 const CUSTOM_SIZE_MODE = "Custom Size";
 const LEGACY_CUSTOM_SIZE_MODE = "自定义宽高";
 const ORIGINAL_RATIO_MODE = "Original Ratio";
@@ -3932,6 +3933,16 @@ app.registerExtension({
   },
 });
 
+// The registered type stays ResolutionSelectLatent so existing workflows keep
+// loading; the S&R property only controls %name.widget% filename tokens.
+function applyResolutionSelectorSearchName(node) {
+  if (!node) return;
+  const properties = node.properties || (node.properties = {});
+  const current = properties["Node name for S&R"];
+  if (current !== undefined && current !== RESOLUTION_SELECTOR_NODE_ID) return;
+  properties["Node name for S&R"] = RESOLUTION_SELECTOR_SR_NAME;
+}
+
 app.registerExtension({
   name: "Image.Astral.ResolutionSelector",
   async beforeRegisterNodeDef(nodeType, nodeData) {
@@ -3941,6 +3952,7 @@ app.registerExtension({
     nodeType.prototype.configure = function (...args) {
       args[0] = migrateResolutionSelectorWidgets(args[0]);
       const result = originalConfigure?.apply(this, args);
+      applyResolutionSelectorSearchName(this);
       hookResolutionSelectorWidgets(this);
       window.setTimeout(() => syncResolutionSelectorWidgets(this), 0);
       return result;
@@ -3949,6 +3961,7 @@ app.registerExtension({
     const originalOnNodeCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function (...args) {
       const result = originalOnNodeCreated?.apply(this, args);
+      applyResolutionSelectorSearchName(this);
       hookResolutionSelectorWidgets(this);
       return result;
     };
